@@ -79,9 +79,29 @@ describe("Trade-Republic-Import: Randfälle", () => {
     expect(() => parseTradeRepublicCsv(kontoauszug)).toThrow(/category/);
   });
 
-  test("mit Excel umgespeicherte Datei (Semikolon) bekommt einen Hinweis", () => {
-    const excel = sample.replace(/","/g, '";"');
-    expect(() => parseTradeRepublicCsv(excel)).toThrow(/Semikolon/);
+  test("Export mit Semikolon und Spalte value_date wird gelesen (Variante laut Portfolio Performance, TransactionExport01.csv)", () => {
+    // Kopfzeile und Zahlenformat wie in der anonymisierten Testdatei von Portfolio Performance
+    const semi =
+      "datetime;date;account_type;category;type;asset_class;name;symbol;shares;price;amount;fee;tax;currency;original_amount;original_currency;fx_rate;description;transaction_id;value_date;counterparty_name;counterparty_iban;payment_reference\n" +
+      "2021-08-06T00:00:00.000000Z;2021-08-06;DEFAULT;TRADING;BUY;STOCK;Erfunden AG;DE0000000301;15.0000000000;17.664000;-264.96;-1.00;;EUR;;;;BUY DE0000000301;id-1;2021-08-10;;;\n" +
+      "2021-09-08T00:00:00.000000Z;2021-09-08;DEFAULT;TRADING;SELL;STOCK;Erfunden AG;DE0000000301;-15.0000000000;20.000000;300.00;-1.00;;EUR;;;;SELL DE0000000301;id-2;2021-09-10;;;\n";
+    const r = parseTradeRepublicCsv(semi);
+    expect(r.trades.map((t) => [t.side, t.quantity, t.amountEur])).toEqual([
+      ["buy", "15", "264.96"],
+      ["sell", "15", "300"],
+    ]);
+    expect(parseTradeRepublicCsv(sample.replace(/","/g, '";"')).trades.length).toBe(parseTradeRepublicCsv(sample).trades.length);
+  });
+
+  test("reine Geldbewegungen aus echten Exporten (Eingang, Auszahlung, Geschenk) sind ohne Bedeutung; Sonderfälle bleiben gemeldet", () => {
+    const cash = (type: string) => ({ datetime: "2024-12-05T00:00:00.000000Z", date: "2024-12-05", account_type: "DEFAULT", category: "CASH", type, amount: "-51.00", currency: "EUR", transaction_id: `id-${type}` });
+    const r = parseTradeRepublicCsv(trCsv(...["CUSTOMER_INBOUND", "CUSTOMER_OUTBOUND_REQUEST", "TRANSFER_IN", "TRANSFER_OUT", "GIFT"].map(cash), cash("BENEFITS_SAVEBACK")));
+    expect(r.unsupported.map((u) => u.type)).toEqual(["CASH/BENEFITS_SAVEBACK"]);
+  });
+
+  test("mit Excel umgespeicherte Datei (Semikolon und Dezimalkomma) bekommt einen Hinweis", () => {
+    const excel = sample.replace(/","/g, '";"').replace(/(\d)\.(\d)/g, "$1,$2");
+    expect(() => parseTradeRepublicCsv(excel)).toThrow(/Excel/);
   });
 
   test("Trade in EUR hat keine Originalwährung", () => {

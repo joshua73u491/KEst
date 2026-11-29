@@ -1,5 +1,5 @@
 /**
- * Minimaler CSV-Leser nach RFC 4180: Komma als Trenner, Felder in Anführungszeichen, "" als Escape.
+ * Minimaler CSV-Leser nach RFC 4180: Komma (oder angegebenes Trennzeichen) als Trenner, Felder in Anführungszeichen, "" als Escape.
  * Ein UTF-8-BOM am Dateianfang wird entfernt (Node liest ihn sonst als Teil des ersten Spaltennamens).
  */
 export function parseCsv(text: string): Array<Record<string, string>> {
@@ -13,8 +13,9 @@ export function parseCsv(text: string): Array<Record<string, string>> {
 export function parseCsvTable(
   text: string,
   checkHeader?: (header: string[]) => void,
+  delimiter = ",",
 ): { header: string[]; rows: Array<Record<string, string>> } {
-  const rows = parseRows(text.startsWith("\uFEFF") ? text.slice(1) : text);
+  const rows = parseRows(text.startsWith("\uFEFF") ? text.slice(1) : text, delimiter);
   const [header, ...body] = rows;
   checkHeader?.(header ?? []);
   if (!header) return { header: [], rows: [] };
@@ -31,10 +32,16 @@ export function parseCsvTable(
 
 /** Alle Zeilen als Zellenlisten, ohne Zuordnung zu Spaltennamen (für Kopfzeilen mit leeren oder doppelten Namen). */
 export function parseCsvRows(text: string): string[][] {
-  return parseRows(text.startsWith("﻿") ? text.slice(1) : text);
+  return parseRows(text.startsWith("\uFEFF") ? text.slice(1) : text);
 }
 
-function parseRows(text: string): string[][] {
+/** Trennzeichen aus der Kopfzeile: Semikolon, wenn sie Semikolons, aber keine Kommas enthält; sonst Komma. */
+export function detectDelimiter(text: string): "," | ";" {
+  const first = (text.startsWith("\uFEFF") ? text.slice(1) : text).split(/\r?\n/, 1)[0] ?? "";
+  return first.includes(";") && !first.includes(",") ? ";" : ",";
+}
+
+function parseRows(text: string, delimiter = ","): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -62,7 +69,7 @@ function parseRows(text: string): string[][] {
       if (ch === '"') quoted = false;
       else field += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ",") endField();
+    else if (ch === delimiter) endField();
     else if (ch === "\n") endRow();
     else if (ch !== "\r") field += ch;
     i++;
