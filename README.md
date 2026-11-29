@@ -36,6 +36,7 @@ Produktplan: https://claude.ai/artifact/Pz2JTUN4Bq72zbGKMx254i
 | `src/import/degiro.ts` | Import der DEGIRO-Exporte „Transaktionen“ und „Kontoübersicht“ (CSV), erkannt am Spaltenlayout in jeder Sprache |
 | `src/import/model.ts`, `src/import/readAny.ts` | Gemeinsames Datenmodell aller Importe; Erkennung des Brokers am Dateiinhalt |
 | `src/import/xml.ts` | Minimaler XML-Leser ohne Abhängigkeiten (Node und Browser) |
+| `src/synth/`, `scripts/datasets.ts` | Erfundene Testdatensätze in den echten Formaten aller vier Broker mit unabhängigem Soll-Ergebnis und Abgleich gegen die App (`npm run datasets`, `docs/TESTDATEN.md`) |
 | `src/yearReport.ts` | Jahresauswertung: Bestände über die ganze Historie, Kennzahlen und Steuer fürs gewählte Jahr; Dividenden mit Quellensteuer; Erträge ab „steuereinfach seit“ getrennt als endbesteuert |
 
 Phase 1 ist umgesetzt (Schritte 1.1 bis 1.5), Gate 1 freigegeben (20.11.2026). Phase 2: Schritte 2.1 (nicht verbriefte Derivate), 2.2 (Tarif-Schätzung), 2.3 (Rücklagen-Ledger) und 2.4 (Warnen und erinnern) umgesetzt. Gate 2: Die offenen Fragen an Steuerberater und Anwalt stehen in `docs/FRAGEN-STEUERBERATER-ANWALT.md`; Joshua lässt sie parallel klären und hat den Weiterbau freigegeben (20.11.2026). Phase 3: 3.1 (Einrichtungsassistent), 3.2 (DEGIRO-Import) 3.3 (Verkaufs-Simulator und Kauf-Check) 3.4 (E1kv-Bericht als PDF und CSV) und 3.5 (installierbare Web-App) umgesetzt.
@@ -87,6 +88,7 @@ IBKR_FLEX_TOKEN=… npm run sync -- --query <Query-ID> --seit 2021-01-01   # IBK
 SNAPTRADE_CLIENT_ID=… SNAPTRADE_CONSUMER_KEY=… npm run sync -- --snaptrade   # SnapTrade Personal → data/private/snaptrade/
 npm run mcp     # MCP-Add-on für Claude (stdio), Einrichtung in docs/MCP.md
 npm run relay   # lokales Relay für den Abruf aus der Web-App (IBKR und SnapTrade, http://localhost:8787)
+npm run datasets -- --pruefen   # erfundene Testdaten S, M, L erzeugen und die App daran prüfen → data/synthetic/ (docs/TESTDATEN.md)
 ```
 
 IBKR: Activity Flex Query im Format XML mit den Abschnitten Trades (Detailstufe „Executions“, Felder u. a. ISIN, Proceeds, Level of Detail), Cash Transactions und Open Positions, Datumsformat yyyyMMdd, Zeitraum so weit zurück wie möglich. Fehlt ein Abschnitt oder Feld, nennt die App es konkret.

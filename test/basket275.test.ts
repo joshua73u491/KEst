@@ -61,3 +61,16 @@ describe("27,5 %-Topf: Kursgewinne, Dividenden, Quellensteuer (ausländisches De
     expect(r.unusedLossEur.toString()).toBe("400");
   });
 });
+
+describe("27,5 %-Topf: sehr viele Buchungen", () => {
+  test("200.000 Verkäufe und Dividenden in einem Jahr werden ohne Absturz summiert", () => {
+    // Grenze der Argumentliste in JavaScript liegt bei etwa 120.000; Vieltrader kommen darüber.
+    const gains = Array.from({ length: 200_000 }, (_, i) => (i % 2 === 0 ? "1" : "-0.5"));
+    const dividends = Array.from({ length: 200_000 }, () => usDividend("1", "0.15"));
+    const r = computeBasket275({ realizedGainsEur: gains, dividends });
+    expect(r.kz994.toString()).toBe("100000");
+    expect(r.kz892.toString()).toBe("50000");
+    expect(r.kz863.toString()).toBe("200000");
+    expect(r.kz998.toString()).toBe("30000");
+  });
+});

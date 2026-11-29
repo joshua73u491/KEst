@@ -123,7 +123,7 @@ export function formatReport(r: YearReport): string {
   }
   if (r.notComputed.length > 0) {
     out.push("", "Nicht berechnet – bitte prüfen");
-    out.push(...r.notComputed.map((n) => `${n.file ? `${n.file}, ` : ""}${n.line ? `Zeile ${n.line}: ` : ""}${n.type} – ${n.reason}`));
+    for (const n of r.notComputed) out.push(`${n.file ? `${n.file}, ` : ""}${n.line ? `Zeile ${n.line}: ` : ""}${n.type} – ${n.reason}`);
   }
   return out.join("\n");
 }

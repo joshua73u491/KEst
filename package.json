@@ -12,7 +12,8 @@
     "build:web": "tsx scripts/build-web.ts",
     "sync": "tsx src/cli/sync.ts",
     "relay": "tsx scripts/relay.ts",
-    "mcp": "tsx src/mcp/server.ts"
+    "mcp": "tsx src/mcp/server.ts",
+    "datasets": "tsx scripts/datasets.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

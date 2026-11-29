@@ -101,6 +101,18 @@ function parseDate(value: string, time = ""): { date: string; datetime: string }
   return { date, datetime: `${date}T${hms}` };
 }
 
+/**
+ * Zeitpunkt einer Ausführung. Ältere Flex Queries haben tradeDate und tradeTime, neuere tradeDate und
+ * dateTime="20230210;071526" ohne tradeTime (Beispieldateien von Portfolio Performance, siehe oben). Ohne Uhrzeit
+ * stünden Kauf und Verkauf desselben Tages in falscher Reihenfolge.
+ */
+function tradeWhen(a: Record<string, string>): { date: string; datetime: string } {
+  const date = a.tradeDate ?? a.dateTime ?? "";
+  if ((a.tradeTime ?? "").trim() !== "") return parseDate(date, a.tradeTime);
+  const m = /^\s*\d{4}-?\d{2}-?\d{2}[;,]\s?(\d{2}):?(\d{2}):?(\d{2})/.exec(a.dateTime ?? "");
+  return parseDate(date, m ? `${m[1]}${m[2]}${m[3]}` : "");
+}
+
 function checkFields(section: string, rows: XmlElement[], fields: string[]): void {
   const missing = fields.filter((f) => rows.some((r) => !(f in r.attrs)));
   if (missing.length > 0) {
@@ -204,7 +216,7 @@ function readTrades(rows: XmlElement[], depot: string, result: ImportResult, fla
     const isin = (a.isin ?? "").trim();
     let affects: Unsupported["affects"];
     try {
-      const when = parseDate(a.tradeDate ?? a.dateTime ?? "", a.tradeTime ?? "");
+      const when = tradeWhen(a);
       affects = isin ? { isin, depot, datetime: when.datetime } : undefined;
       if (category === "CFD") {
         // Differenzkontrakte haben eigene Regeln (EStR 2000 Rz 6218d ff.), noch nicht umgesetzt.
@@ -284,7 +296,7 @@ function readTrades(rows: XmlElement[], depot: string, result: ImportResult, fla
     }
     let datetime = "";
     try {
-      datetime = parseDate(r.attrs.tradeDate ?? r.attrs.dateTime ?? "", r.attrs.tradeTime ?? "").datetime;
+      datetime = tradeWhen(r.attrs).datetime;
     } catch {
       // Datum unbekannt: Position gilt ab Beginn als unsicher
     }

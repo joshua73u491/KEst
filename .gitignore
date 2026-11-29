@@ -6,3 +6,5 @@ coverage/
 # Echte Broker-Exporte nie committen
 data/private/
 *.private.*
+# Erfundene Testdaten (npm run datasets), jederzeit neu erzeugbar
+data/synthetic/

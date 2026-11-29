@@ -114,6 +114,24 @@ describe("Lokale Historie: mehrere Dateien zusammenführen", () => {
   });
 });
 
+describe("Lokale Historie: sehr viele Buchungen", () => {
+  test("150.000 Käufe aus einer Datei werden ohne Absturz zusammengeführt und ausgewertet", () => {
+    // Die Argumentliste in JavaScript endet bei etwa 120.000 Elementen; Vieltrader kommen darüber.
+    const rows = Array.from({ length: 150_000 }, (_, i) => {
+      const at = new Date(Date.UTC(2026, 0, 2) + i * 60_000).toISOString();
+      return trade("BUY", at, "US0000000001", "1", "10.00", { transaction_id: `b-${i}` });
+    });
+    // Zeilen einzeln bauen: trCsv(...rows) würde selbst an der Grenze der Argumentliste scheitern
+    const text = [trCsv().trimEnd(), ...rows.map((r) => trCsv(r).split("\n")[1])].join("\n") + "\n";
+    const h = add(emptyHistory(), "gross.csv", text).history;
+    const { data } = combine(h);
+    expect(data.trades).toHaveLength(150_000);
+    const r = computeYear(data, 2026);
+    expect(r.openPositions[0]?.quantity.toString()).toBe("150000");
+    expect(r.feesEur.toString()).toBe("150000");
+  }, 60_000);
+});
+
 describe("Backup als JSON-Datei", () => {
   const history = (): History => {
     const h = add(emptyHistory(), "a.csv", trCsv(t1)).history;
