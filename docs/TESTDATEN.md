@@ -33,9 +33,9 @@ npm run datasets -- --nur-pruefen data/synthetic/L-clean-s1
 | S | 2025–2026 | 60 | 15 | rund 750 | 0,7 MB | 0,1 s | 0,03 s / 0,01 s |
 | M | 2022–2026 | 300 | 30 | rund 7.100 | 6,3 MB | 0,6 s | 0,3 s / 0,2 s |
 | L | 2017–2026 | 1.500 | 60 | rund 64.000 | 56 MB | 4,4 s | 2,5 s / 4,1 s (10 Jahre) |
-| XL | 2007–2026 | 6.000 | 120 | rund 500.000 | siehe unten | | |
+| XL | 2007–2026 | 6.000 | 120 | rund 498.000 | 427 MB (594 MB mit `events.jsonl`) | 36 s | 19 s / 69 s (20 Jahre) |
 
-Gemessen am 29.11.2026 auf dem Entwicklungsrechner. Die Jahresauswertung rechnet für jedes Jahr die Bestände über die ganze Historie neu, die Zeit wächst also mit Jahren × Buchungen. Zu XL siehe „Funde“.
+Gemessen am 29.11.2026 auf dem Entwicklungsrechner; alle sauberen Datensätze stimmen exakt mit dem Soll-Ergebnis überein, auch XL. Die Jahresauswertung rechnet für jedes Jahr die Bestände über die ganze Historie neu, die Zeit wächst also mit Jahren × Buchungen. XL lief erst nach der Korrektur in „Funde“, Punkt 2.
 
 Dazu kommen ETFs aus Irland und Luxemburg (eines je fünf Aktien, mindestens zwei), zwei Kryptowährungen und zwei Turbos (beide nur bei Trade Republic gehandelt) sowie bei IBKR in etwa jedem zweiten Monat ein Stillhalter-Put.
 
