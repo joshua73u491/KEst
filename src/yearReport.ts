@@ -1,6 +1,6 @@
 import { computeBasket275, type Dividend } from "./basket275.js";
 import { InsufficientPositionError, Positions, type Position, type Trade } from "./costBasis.js";
-import { dec, D, ZERO, type Dec } from "./decimal.js";
+import { dec, D, sumOf, ZERO, type Dec } from "./decimal.js";
 import { runDerivatives, type DerivativeInput, type OpenDerivative } from "./derivatives.js";
 import { extraTaxOnTariffIncome, hasTariff } from "./tariff.js";
 import { formatEur } from "./format.js";
@@ -477,7 +477,7 @@ export function computeYear(input: ImportResult, year: number, options: YearOpti
   }
 
   // Ergebnisse aus nicht verbrieften Derivaten im Jahr (Verfall, Glattstellung, Verkauf)
-  notComputed.push(...deriv.notes);
+  for (const n of deriv.notes) notComputed.push(n);
   for (const x of deriv.realized) {
     if (!inYear(x.trade.date)) continue;
     realized.push({
@@ -493,7 +493,7 @@ export function computeYear(input: ImportResult, year: number, options: YearOpti
 
   const gainsOf = (kind: AssetKind) => realized.filter((r) => r.kind === kind).map((r) => r.gainEur);
   const derivativeGains = gainsOf("derivative");
-  const kz857 = derivativesTreatment === "tariff" ? D.sum(ZERO, ...derivativeGains) : ZERO;
+  const kz857 = derivativesTreatment === "tariff" ? sumOf(derivativeGains) : ZERO;
   // Mehrsteuer auf KZ 857 nach Tarif (src/tariff.ts); nie mit einem geschätzten Einkommen oder einem fremden Jahrestarif
   let tariffExtraTaxEur = ZERO;
   if (kz857.gt(0)) {
@@ -553,7 +553,7 @@ export function computeYear(input: ImportResult, year: number, options: YearOpti
     dividends,
     interest: interestLines,
     taxedByBroker,
-    brokerWithheldEur: D.sum(ZERO, ...taxedByBroker.map((x) => x.withheldEur)),
+    brokerWithheldEur: sumOf(taxedByBroker.map((x) => x.withheldEur)),
     openPositions: positions.open().filter((p) => !broken.has(`${p.depot}|${p.isin}`)),
     notComputed,
   };

@@ -69,6 +69,23 @@ describe("IBKR-Flex-Query: Trades", () => {
     expect(r.unsupported).toEqual([]);
   });
 
+  test("Uhrzeit aus dateTime, wenn tradeTime fehlt (neuere Flex Queries)", () => {
+    // Echte Flex-Dateien seit etwa 2022 haben kein Feld tradeTime, sondern dateTime="20230210;071526"
+    // (Beispieldateien von Portfolio Performance, siehe src/import/ibkrFlex.ts). Ohne Uhrzeit stünden Kauf und Verkauf
+    // desselben Tages in falscher Reihenfolge.
+    const sell = ibTrade("SELL", "20260302", "US0000000101", "10", "1000", { dateTime: "20260302;101500" });
+    const buy = ibTrade("BUY", "20260302", "US0000000101", "5", "480", { dateTime: "20260302;143000" });
+    delete sell.tradeTime;
+    delete buy.tradeTime;
+    const r = parseIbkrFlexXml(ibkrXml({ trades: [sell, buy] }));
+    expect(r.trades.map((t) => t.datetime)).toEqual(["2026-03-02T10:15:00", "2026-03-02T14:30:00"]);
+  });
+
+  test("tradeTime hat Vorrang vor dateTime", () => {
+    const t = ibTrade("BUY", "20260302", "US0000000101", "5", "480", { dateTime: "20260302;143000" });
+    expect(parseIbkrFlexXml(ibkrXml({ trades: [t] })).trades[0]!.datetime).toBe("2026-03-02T15:30:00");
+  });
+
   test("Verkauf in EUR: negative Stückzahl wird zur Verkaufsmenge, Betrag direkt in EUR", () => {
     const t = ibTrade("SELL", "20260910", "DE0000000201", "5", "450.00", { currency: "EUR", ibCommission: "-1.25", ibCommissionCurrency: "EUR" });
     const r = parseIbkrFlexXml(ibkrXml({ trades: [t] }));

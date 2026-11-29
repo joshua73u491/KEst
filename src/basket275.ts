@@ -1,4 +1,4 @@
-import { dec, D, ZERO, type Dec, type DecInput } from "./decimal.js";
+import { dec, D, sumOf, ZERO, type Dec, type DecInput } from "./decimal.js";
 
 export const SPECIAL_RATE = dec("0.275");
 
@@ -44,7 +44,7 @@ export interface Basket275Result {
 
 const split = (values: DecInput[] = []): [gains: Dec, losses: Dec] => {
   const all = values.map(dec);
-  return [D.sum(ZERO, ...all.filter((v) => v.gt(0))), D.sum(ZERO, ...all.filter((v) => v.lt(0))).abs()];
+  return [sumOf(all.filter((v) => v.gt(0))), sumOf(all.filter((v) => v.lt(0))).abs()];
 };
 
 /**
@@ -59,7 +59,7 @@ export function computeBasket275(input: Basket275Input): Basket275Result {
   const [kz994, kz892] = split(input.realizedGainsEur);
   const [kz995, kz896] = split(input.derivativeGainsEur);
   const [kz174, kz176] = split(input.cryptoGainsEur);
-  const kz863 = D.sum(ZERO, ...input.dividends.map((d) => dec(d.grossEur)));
+  const kz863 = sumOf(input.dividends.map((d) => d.grossEur));
 
   const netGains = D.sum(kz994, kz995, kz174).minus(D.sum(kz892, kz896, kz176));
   const total = netGains.plus(kz863);
@@ -67,10 +67,7 @@ export function computeBasket275(input: Basket275Input): Basket275Result {
   const unusedLossEur = D.max(ZERO, total.negated());
 
   const remainingDividends = netGains.lt(0) ? D.max(ZERO, kz863.plus(netGains)) : kz863;
-  const creditableRaw = D.sum(
-    ZERO,
-    ...input.dividends.map((d) => D.min(dec(d.withholdingEur), dec(d.grossEur).times(dec(d.treatyRate)))),
-  );
+  const creditableRaw = sumOf(input.dividends.map((d) => D.min(dec(d.withholdingEur), dec(d.grossEur).times(dec(d.treatyRate)))));
   const kz998 = D.min(creditableRaw, remainingDividends.times(SPECIAL_RATE));
 
   const taxEur = D.max(ZERO, taxableBaseEur.times(SPECIAL_RATE).minus(kz998));

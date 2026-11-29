@@ -167,13 +167,17 @@ export function combine(history: History): Combined {
   }
 
   const data = emptyResult();
+  // Elementweise anhängen: push(...liste) bricht ab etwa 120.000 Buchungen mit „Maximum call stack size exceeded“ ab
+  const append = <T>(target: T[], items: T[]) => {
+    for (const x of items) target.push(x);
+  };
   for (const p of parts) {
-    data.trades.push(...p.trades);
-    data.transfersOut.push(...p.transfersOut);
-    data.interest.push(...p.interest);
-    data.dividends.push(...p.dividends);
-    data.reportedPositions.push(...p.reportedPositions);
-    data.unsupported.push(...p.unsupported);
+    append(data.trades, p.trades);
+    append(data.transfersOut, p.transfersOut);
+    append(data.interest, p.interest);
+    append(data.dividends, p.dividends);
+    append(data.reportedPositions, p.reportedPositions);
+    append(data.unsupported, p.unsupported);
   }
   return { data, duplicates };
 }
