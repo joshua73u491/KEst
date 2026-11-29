@@ -148,6 +148,17 @@ function readTrade(r: DegiroSourceRow, result: ImportResult): void {
   const valueEur = parseDegiroNumber(c[11] ?? "");
   const autoFx = parseDegiroNumber(c[13] ?? "") ?? ZERO;
   const fees = parseDegiroNumber(c[14] ?? "") ?? ZERO;
+  const price = parseDegiroNumber(c[7] ?? "");
+  // Kapitalmaßnahmen (Umbenennung, ISIN-Änderung, Split) stehen als Buchungen ohne Kurswert in der Datei, z. B. +15 und
+  // −15 Stück zu 0,00 (Beispiel in degiro-portfolio, examples/transactions.csv). Nie als Kauf oder Verkauf zu 0 € rechnen.
+  const isZero = (v: Dec | null) => v === null || v.isZero();
+  if (isZero(price) && isZero(local) && isZero(valueEur)) {
+    fail(
+      `Buchung ohne Kurswert bei ${isin} (z. B. Umbenennung, ISIN-Änderung oder Split): Kapitalmaßnahmen werden noch nicht berechnet. Spätere Verkäufe dieser Position werden nicht gerechnet.`,
+      affects,
+    );
+    return;
+  }
   if (quantity === null || quantity.isZero()) {
     fail(`Ungültige Stückzahl „${c[6] ?? ""}“ bei ${isin}. Nicht berechnet.`, affects);
     return;
@@ -191,7 +202,11 @@ function readTrade(r: DegiroSourceRow, result: ImportResult): void {
       return;
     }
     const feeList: ForeignAmount[] = fees.isZero() ? [] : [{ currency: "EUR", amount: fees.abs().toString() }];
-    trade = { ...base, amountEur: "", feeEur: "", originalCurrency: currency, convert: { currency, amount: local.abs().toString(), fees: feeList } };
+    // Kurse an der Londoner Börse stehen in Pence (GBX); die EZB veröffentlicht nur GBP: 100 GBX = 1 GBP
+    const pence = currency === "GBX" || currency === "GBP." || currency === "GBPENCE";
+    const ccy = pence ? "GBP" : currency;
+    const amount = pence ? local.abs().div(100) : local.abs();
+    trade = { ...base, amountEur: "", feeEur: "", originalCurrency: ccy, convert: { currency: ccy, amount: amount.toString(), fees: feeList } };
   }
   result.trades.push(trade);
 }
@@ -206,6 +221,9 @@ const INTEREST = /interest income|^(?:flatex interest|interest|rente|zinsen|inte
 /** Geldbewegungen ohne Bedeutung für die KESt (Einzahlungen, Gebühren, Währungswechsel, Geldmarkt-Umbuchungen) */
 const IRRELEVANT =
   /einzahlung|auszahlung|deposit|withdrawal|überweisung|transfer|virement|geb[üu]hr|fee|kosten|costs|frais|w[äa]hrungswechsel|currency|fx |conversion|geldmarkt|money market|cash sweep/i;
+/** Währungswechsel in allen Sprachen laut libdegiro (src/classify/matchers/fx.ts); stehen oft mit der ISIN der Dividende */
+const FX =
+  /^(?:(?:op[ée]ration de change|currency exchange|fx)[\s(-]*(?:cr[ée]dit|d[ée]bit)|valuta (?:creditering|debitering)|w[äa]hrungswechsel|ingreso cambio de divisa|retirada cambio de divisa|credito fx|prelievo fx|cr[ée]dito de divisa|levantamento de divisa|fx vy[uú][čc]tov[áa]n[íi] konverze m[ěe]ny)/i;
 
 interface DivGroup {
   row: DegiroSourceRow;
@@ -290,7 +308,7 @@ function readAccount(rows: DegiroSourceRow[], result: ImportResult): void {
       });
       continue;
     }
-    if (isin === "" || IRRELEVANT.test(desc)) continue;
+    if (isin === "" || IRRELEVANT.test(desc) || FX.test(desc)) continue;
     note(`Buchung „${desc}“ zu ${isin} wird nicht zugeordnet. Bitte prüfen.`, {
       isin,
       depot: DEGIRO_DEPOT,

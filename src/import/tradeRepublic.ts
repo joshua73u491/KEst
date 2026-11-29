@@ -1,6 +1,6 @@
 import { dec, type Dec } from "../decimal.js";
 import { formatEur } from "../format.js";
-import { parseCsvTable } from "./csv.js";
+import { detectDelimiter, parseCsvTable } from "./csv.js";
 import type { AssetKind, DistributionKind, ImportedDividend, ImportedTrade, ImportResult, Unsupported } from "./model.js";
 
 export type {
@@ -41,6 +41,12 @@ const IGNORED_CASH_TYPES = new Set([
   "TRANSFER_INSTANT_INBOUND",
   "TRANSFER_INSTANT_OUTBOUND",
   "FEE",
+  // reine Geldbewegungen laut echter Exporte (Testdateien von Portfolio Performance, TransactionExport01.csv)
+  "CUSTOMER_INBOUND",
+  "CUSTOMER_OUTBOUND_REQUEST",
+  "TRANSFER_IN",
+  "TRANSFER_OUT",
+  "GIFT",
 ]);
 
 /** Spalten, ohne die der Export nicht ausgewertet werden kann. */
@@ -72,11 +78,6 @@ function checkHeader(header: string[]): void {
   }
   const missing = REQUIRED_COLUMNS.filter((c) => !header.includes(c));
   if (missing.length === 0) return;
-  if (header.length === 1 && header[0]?.includes(";")) {
-    throw new Error(
-      `Die Datei ist kein Trade-Republic-Transaktionsexport in der Originalform: Die Spalten sind mit Semikolon getrennt, vermutlich wurde sie mit Excel gespeichert. ${HOW_TO_EXPORT}`,
-    );
-  }
   throw new Error(
     `Die Datei ist kein Trade-Republic-Transaktionsexport. Es fehlen die Spalten: ${missing.join(", ")}. ${HOW_TO_EXPORT}`,
   );
@@ -125,8 +126,16 @@ export interface TrSourceRow {
 
 /** Liest die Zeilen eines Trade-Republic-Exports und prüft Kopfzeile und Inhalt. */
 export function readTradeRepublicRows(text: string, source?: string): TrSourceRow[] {
-  const table = parseCsvTable(text, checkHeader);
+  // Trade Republic liefert Komma- und Semikolon-Varianten (Beispiele in den Tests von Portfolio Performance:
+  // TransactionExport01.csv mit Semikolon und Spalte value_date). Beträge stehen immer mit Dezimalpunkt.
+  const delimiter = detectDelimiter(text);
+  const table = parseCsvTable(text, checkHeader, delimiter);
   if (table.rows.length === 0) throw new Error(`Die Datei enthält keine Buchungen. ${HOW_TO_EXPORT}`);
+  if (delimiter === ";" && table.rows.some((r) => /^-?\d+,\d+$/.test((r.amount ?? "").trim()))) {
+    throw new Error(
+      `Die Datei ist kein Trade-Republic-Transaktionsexport in der Originalform: Die Beträge stehen mit Dezimalkomma, vermutlich wurde sie mit Excel gespeichert. ${HOW_TO_EXPORT}`,
+    );
+  }
   return table.rows.map((row, i) => (source === undefined ? { row, line: i + 2 } : { row, line: i + 2, source }));
 }
 

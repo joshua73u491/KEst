@@ -235,3 +235,47 @@ describe("DEGIRO in Historie und Einrichtung", () => {
     expect(dgTransactions([]).split("\n")[0]).toBe(TX_HEADER_EN);
   });
 });
+
+describe("DEGIRO: Funde aus echten Beispieldateien (libdegiro, degiro-portfolio)", () => {
+  test("Währungswechsel mit ISIN (z. B. zu einer Dividende) ist in jeder Sprache ohne Bedeutung", () => {
+    // Beschreibungen laut libdegiro (src/classify/matchers/fx.ts) und der französischen Beispieldatei
+    const fx = ["Opération de change - Débit", "Operation de change - Crédit", "Währungswechsel (Ausbuchung)", "Währungswechsel (Einbuchung)", "FX Debit", "Currency Exchange Credit", "Valuta Debitering"];
+    const data = parseDegiroCsv(dgAccount(fx.map((d) => ({ date: "19-11-2024", isin: "IE00B44Z5B48", description: d, currency: "USD", amount: "-14,32" }))));
+    expect(data.unsupported).toEqual([]);
+    expect(data.dividends).toEqual([]);
+  });
+
+  test("Kapitalmaßnahme ohne Kurswert (Umbenennung, Split) ist kein Verkauf zu 0 €: gemeldet, spätere Verkäufe nicht gerechnet", () => {
+    // wie in examples/transactions.csv von degiro-portfolio: +15 und −15 Stück zu 0,00 am selben Tag
+    const zero = { price: "0,00", local: "0,00", valueEur: "0,00", fees: "", total: "0,00" };
+    const data = parseDegiroCsv(
+      dgTransactions([
+        buyEur,
+        { ...zero, date: "12-06-2026", isin: "DE0000000301", quantity: "-10", product: "ERFUNDEN AG" },
+        { ...zero, date: "12-06-2026", isin: "DE0000000301", quantity: "10", product: "ERFUNDEN AG NEU" },
+        { ...sellEur, date: "01-07-2026" },
+      ]),
+    );
+    expect(data.trades.map((t) => t.date)).toEqual(["2026-01-15", "2026-07-01"]);
+    expect(data.unsupported.map((u) => u.reason)).toEqual([expect.stringMatching(/ohne Kurswert/), expect.stringMatching(/ohne Kurswert/)]);
+    expect(data.unsupported[0]?.affects).toMatchObject({ isin: "DE0000000301", depot: "DEGIRO" });
+    expect(computeYear(data, 2026).realized).toEqual([]);
+  });
+
+  test("Kurse in Pence (GBX) werden in Pfund (GBP) umgerechnet, dann zum EZB-Kurs", () => {
+    const gbx = { currency: "GBX", autoFx: "0,00", fees: "" };
+    const data = parseDegiroCsv(
+      dgTransactions([
+        { ...gbx, date: "02-03-2026", isin: "GB0000000002", quantity: "10", price: "100,00", local: "-1000,00", valueEur: "-12,00", rate: "83,3333" },
+        { ...gbx, date: "01-06-2026", isin: "GB0000000002", quantity: "-10", price: "130,00", local: "1300,00", valueEur: "15,00", rate: "86,6667" },
+      ]),
+    );
+    expect(data.trades[0]?.convert).toMatchObject({ currency: "GBP", amount: "10" });
+    // 10 GBP / 0,8 = 12,50 €; 13 GBP / 0,8 = 16,25 € -> Gewinn 3,75 €
+    const rates = new RateTable([
+      ["GBP", "2026-03-02", "0.8"],
+      ["GBP", "2026-06-01", "0.8"],
+    ]);
+    expect(computeYear(data, 2026, { rates }).kz994.toString()).toBe("3.75");
+  });
+});
